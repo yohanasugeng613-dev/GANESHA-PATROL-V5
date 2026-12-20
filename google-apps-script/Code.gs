@@ -18,12 +18,15 @@ const MAX_OTP_ATTEMPTS = 5;
 const PASSWORD_HASH_ROUNDS = 1200;
 
 function doGet() {
-  return json_({ ok: true, service: 'GANESHA PATROL API', version: 2 });
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('GANESHA PATROL V5')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-function doPost(e) {
+// Public bridge for the web interface. Business functions remain private.
+function api(body) {
   try {
-    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    body = body || {};
     const action = String(body.action || '');
     let result;
     if (action === 'register') result = register_(body);
@@ -37,7 +40,16 @@ function doPost(e) {
     else if (action === 'admin_overview') result = adminOverview_(body);
     else if (action === 'admin_users') result = adminUsers_(body);
     else throw new Error('Aksi tidak dikenal.');
-    return json_(result);
+    return result;
+  } catch (err) {
+    return { ok: false, message: err && err.message ? err.message : 'Terjadi kesalahan.' };
+  }
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    return json_(api(body));
   } catch (err) {
     return json_({ ok: false, message: err && err.message ? err.message : 'Terjadi kesalahan.' });
   }
