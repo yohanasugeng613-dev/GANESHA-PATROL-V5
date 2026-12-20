@@ -319,3 +319,12 @@ function sha256_(value) {
 function otp_() { return String(Math.floor(100000 + Math.random() * 900000)); }
 function clean_(v, max) { return String(v || '').trim().slice(0, max); }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+
+// Jalankan fungsi ini sekali dari editor Apps Script untuk meminta izin Google.
+function authorizeServices() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  ss.getSheets();
+  MailApp.getRemainingDailyQuota();
+  return 'Izin Spreadsheet dan Gmail sudah diberikan.';
+}
