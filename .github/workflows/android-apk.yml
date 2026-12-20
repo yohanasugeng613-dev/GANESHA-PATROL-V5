@@ -13,8 +13,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Extract Android source ZIP
+        run: |
+          unzip -q GANESHA-PATROL-V4-Android-Source.zip -d .
+          test -f GANESHA-PATROL-V4-Android/app/build.gradle
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
