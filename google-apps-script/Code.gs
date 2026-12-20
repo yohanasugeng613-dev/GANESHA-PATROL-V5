@@ -143,7 +143,7 @@ function targetSheetName_(type) {
   const t = String(type || '').toLowerCase().replace(/[^a-z]/g, '');
   const map = {
     absensi:'absensi', attendance:'absensi', presensi:'absensi',
-    tamu:'tamu', visitor:'tamu', visitors:'tamu', buku tamu:'tamu',
+    tamu:'tamu', visitor:'tamu', visitors:'tamu', bukutamu:'tamu',
     barang:'barang', goods:'barang', inventory:'barang', keluarbarang:'barang', masukbarang:'barang',
     apar:'apar', fireextinguisher:'apar', inspeksiapar:'apar',
     patroli:'patroli', patrol:'patroli', checkpoint:'patroli',
