@@ -21,6 +21,29 @@ jobs:
           unzip -q GANESHA-PATROL-V4-Android-Source.zip -d .
           test -f GANESHA-PATROL-V4-Android/app/build.gradle
 
+      - name: Integrate Gmail login and recovery UI
+        run: |
+          ASSET="$(find GANESHA-PATROL-V4-Android -type f -path '*/src/main/assets/www/index.html' -print -quit)"
+          if [ -z "$ASSET" ]; then
+            echo "WebView asset index.html not found. Available HTML files:"
+            find GANESHA-PATROL-V4-Android -type f -name '*.html'
+            exit 1
+          fi
+          cp android/auth-overlay.js "$(dirname "$ASSET")/auth-overlay.js"
+          python3 - "$ASSET" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text(encoding='utf-8')
+          tag = '<script src="auth-overlay.js"></script>'
+          if tag not in s:
+              pos = s.lower().rfind('</body>')
+              if pos < 0:
+                  raise SystemExit('Closing body tag not found in WebView HTML')
+              s = s[:pos] + tag + s[pos:]
+              p.write_text(s, encoding='utf-8')
+          print('Integrated authentication UI into', p)
+          PY
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
