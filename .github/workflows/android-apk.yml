@@ -38,6 +38,17 @@ jobs:
           unzip -q /tmp/gradle.zip -d /opt
           echo "/opt/gradle-8.9/bin" >> "$GITHUB_PATH"
 
+      - name: Add missing AndroidX dependencies
+        working-directory: GANESHA-PATROL-V4-Android/app
+        run: |
+          cat >> build.gradle <<'EOF'
+
+          dependencies {
+              implementation 'androidx.activity:activity-ktx:1.9.3'
+              implementation 'androidx.core:core-ktx:1.15.0'
+          }
+          EOF
+
       - name: Build release APK
         working-directory: GANESHA-PATROL-V4-Android
         run: gradle assembleRelease
