@@ -1,0 +1,42 @@
+(function(){
+'use strict';
+const TOKEN_KEY='gp_session', USER_KEY='gp_user';
+const token=()=>localStorage.getItem(TOKEN_KEY)||'';
+const style=document.createElement('style');
+style.textContent='#gp-auth-root{position:fixed;inset:0;z-index:2147483000;background:#081321;color:#f4f7fb;display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,sans-serif}#gp-auth-card{width:min(440px,100%);max-height:94vh;overflow:auto;background:#142238;border:1px solid #33445d;border-radius:18px;padding:22px;box-shadow:0 18px 60px #0009}#gp-auth-card h2{margin:0 0 5px;font-size:22px}#gp-auth-card p{color:#a5b4c7;font-size:13px;line-height:1.5}#gp-auth-card input{display:block;width:100%;margin:9px 0;padding:13px;border-radius:10px;border:1px solid #40536d;background:#0b1728;color:white;font-size:15px;box-sizing:border-box}#gp-auth-card button{width:100%;padding:13px;border:0;border-radius:10px;background:#2586c9;color:white;font-weight:700;font-size:15px;margin-top:9px}#gp-auth-card button.secondary{background:#263b55}#gp-auth-card .links{display:flex;gap:8px;margin-top:12px}#gp-auth-msg{min-height:20px;color:#ffd27a;font-size:13px;margin-top:10px;white-space:pre-wrap}#gp-auth-config{font-size:12px;color:#a5b4c7;margin-top:14px}';
+document.head.appendChild(style);
+const root=document.createElement('div');root.id='gp-auth-root';
+root.innerHTML='<div id="gp-auth-card"><h2>GANESHA PATROL</h2><p id="gp-auth-sub"></p><div id="gp-auth-form"></div><div id="gp-auth-msg"></div><div id="gp-auth-config"><details><summary>Pengaturan koneksi server</summary><p>Masukkan URL Web App Apps Script yang berakhiran /exec.</p><input id="gp-api-url" placeholder="https://script.google.com/macros/s/.../exec"><button class="secondary" id="gp-save-api">Simpan URL Server</button></details></div></div>';
+document.body.appendChild(root);
+const form=root.querySelector('#gp-auth-form'),msg=root.querySelector('#gp-auth-msg'),sub=root.querySelector('#gp-auth-sub');
+root.querySelector('#gp-api-url').value=localStorage.getItem('gp_api_url')||'';
+root.querySelector('#gp-save-api').onclick=()=>{const u=root.querySelector('#gp-api-url').value.trim();if(!/^https:\/\/script\\.google\\.com\/macros\/s\/[^/]+\/exec$/.test(u)){msg.textContent='URL tidak valid. Gunakan URL Web App Apps Script yang berakhiran /exec.';return}localStorage.setItem('gp_api_url',u);msg.textContent='URL server tersimpan.'};
+function field(id){return root.querySelector('#gp-'+id)}
+function screen(mode){msg.textContent='';sub.textContent=({login:'Masuk menggunakan akun Gmail yang sudah terverifikasi.',register:'Buat akun baru. Kode verifikasi dikirim ke Gmail.',verify:'Masukkan kode OTP dari Gmail untuk mengaktifkan akun.',forgot:'Masukkan Gmail terdaftar untuk menerima kode pemulihan.',reset:'Masukkan kode pemulihan dan kata sandi baru.'})[mode];let h='';
+if(mode==='login')h='<input id="gp-email" type="email" placeholder="Alamat Gmail"><input id="gp-pass" type="password" placeholder="Kata sandi"><button id="gp-submit">MASUK</button><div class="links"><button class="secondary" id="gp-register">Daftar</button><button class="secondary" id="gp-forgot">Lupa kata sandi</button></div>';
+if(mode==='register')h='<input id="gp-name" placeholder="Nama lengkap"><input id="gp-email" type="email" placeholder="Alamat Gmail"><input id="gp-pass" type="password" placeholder="Kata sandi (minimal 8 karakter)"><input id="gp-confirm" type="password" placeholder="Ulangi kata sandi"><button id="gp-submit">DAFTAR & KIRIM KODE</button><button class="secondary" id="gp-back">Kembali ke Login</button>';
+if(mode==='verify')h='<input id="gp-email" type="email" placeholder="Alamat Gmail"><input id="gp-otp" inputmode="numeric" maxlength="6" placeholder="Kode OTP 6 digit"><button id="gp-submit">VERIFIKASI GMAIL</button><button class="secondary" id="gp-back">Kembali ke Login</button>';
+if(mode==='forgot')h='<input id="gp-email" type="email" placeholder="Alamat Gmail terdaftar"><button id="gp-submit">KIRIM KODE PEMULIHAN</button><button class="secondary" id="gp-back">Kembali ke Login</button>';
+if(mode==='reset')h='<input id="gp-email" type="email" placeholder="Alamat Gmail"><input id="gp-otp" inputmode="numeric" maxlength="6" placeholder="Kode pemulihan 6 digit"><input id="gp-pass" type="password" placeholder="Kata sandi baru (minimal 8 karakter)"><input id="gp-confirm" type="password" placeholder="Ulangi kata sandi baru"><button id="gp-submit">SIMPAN KATA SANDI BARU</button><button class="secondary" id="gp-back">Kembali ke Login</button>';
+form.innerHTML=h;
+if(field('register'))field('register').onclick=()=>screen('register');
+if(field('forgot'))field('forgot').onclick=()=>screen('forgot');
+if(field('back'))field('back').onclick=()=>screen('login');
+field('submit').onclick=()=>submit(mode);
+}
+async function api(action,data){const url=localStorage.getItem('gp_api_url');if(!url)throw Error('Atur URL Server Apps Script terlebih dahulu.');const res=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:action},data||{}))});const raw=await res.text();let out;try{out=JSON.parse(raw)}catch(e){throw Error('Respons server tidak terbaca. Periksa URL deployment dan izin Web App.')}if(!out.ok)throw Error(out.message||'Permintaan gagal.');return out}
+async function submit(mode){const email=(field('email')?.value||'').trim().toLowerCase(),password=field('pass')?.value||'',confirm=field('confirm')?.value||'';const btn=field('submit');btn.disabled=true;btn.textContent='MEMPROSES...';msg.textContent='';
+try{
+if(mode==='login'){const r=await api('login',{email:email,password:password});localStorage.setItem(TOKEN_KEY,r.token);localStorage.setItem(USER_KEY,JSON.stringify(r.user||{}));root.remove();addLogout();return}
+if(mode==='register'){const name=field('name').value.trim();if(password.length<8)throw Error('Kata sandi minimal 8 karakter.');if(password!==confirm)throw Error('Konfirmasi kata sandi tidak sama.');await api('register',{name:name,email:email,password:password});screen('verify');field('email').value=email;msg.textContent='Kode verifikasi dikirim. Periksa kotak masuk atau spam Gmail.';return}
+if(mode==='verify'){await api('verify_registration',{email:email,otp:field('otp').value.trim()});screen('login');field('email').value=email;msg.textContent='Gmail terverifikasi. Silakan login.';return}
+if(mode==='forgot'){await api('request_password_reset',{email:email});screen('reset');field('email').value=email;msg.textContent='Jika Gmail terdaftar, kode pemulihan dikirim. Periksa Gmail.';return}
+if(mode==='reset'){if(password.length<8)throw Error('Kata sandi minimal 8 karakter.');if(password!==confirm)throw Error('Konfirmasi kata sandi tidak sama.');await api('reset_password',{email:email,otp:field('otp').value.trim(),password:password});screen('login');field('email').value=email;msg.textContent='Kata sandi diperbarui. Silakan login.';return}
+}catch(e){msg.textContent=e.message||'Terjadi kesalahan koneksi.'}
+finally{const b=field('submit');if(b){b.disabled=false;b.textContent=({login:'MASUK',register:'DAFTAR & KIRIM KODE',verify:'VERIFIKASI GMAIL',forgot:'KIRIM KODE PEMULIHAN',reset:'SIMPAN KATA SANDI BARU'})[mode]}}
+}
+function addLogout(){if(document.getElementById('gp-logout'))return;const b=document.createElement('button');b.id='gp-logout';b.textContent='Keluar';b.style.cssText='position:fixed;right:10px;top:10px;z-index:999999;padding:8px 12px;border:0;border-radius:8px;background:#263b55;color:white;font-weight:700';b.onclick=async()=>{try{await api('logout',{token:token()})}catch(e){}localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(USER_KEY);location.reload()};document.body.appendChild(b)}
+window.sendCloud=function(entry){const t=token();if(!t)return;api('save_record',{token:t,record:entry,type:entry.type||entry.category||'Laporan'}).then(()=>{const s=document.getElementById('status');if(s)s.textContent='● TERSINKRON KE SHEETS'}).catch(()=>{const s=document.getElementById('status');if(s)s.textContent='● GAGAL SINKRON'})};
+window.syncAll=function(){const t=token();if(!t)return;api('sync_records',{token:t,records:window.records||[]}).then(()=>{if(typeof toast==='function')toast('Sinkronisasi berhasil.')}).catch(e=>{if(typeof toast==='function')toast(e.message)})};
+if(token()){root.remove();addLogout()}else screen('login');
+})();
