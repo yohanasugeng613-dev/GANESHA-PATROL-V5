@@ -125,19 +125,77 @@ function resetPassword_(p) {
 
 function saveRecord_(p) {
   const user = authenticatedUser_(p);
-  const sh = sheet_('Laporan', ['Waktu', 'Email', 'Jenis', 'Data JSON']);
-  sh.appendRow([new Date(), user.email, clean_(p.type, 40), JSON.stringify(p.record || {})]);
-  return { ok: true, message: 'Laporan tersimpan.' };
+  const result = appendPatrolRecord_(user, p.type, p.record || {});
+  return { ok: true, message: 'Data tersimpan pada sheet ' + result.sheet + '.' };
 }
 
 function syncRecords_(p) {
   if (!Array.isArray(p.records)) throw new Error('Daftar laporan tidak valid.');
   if (p.records.length > 200) throw new Error('Maksimal 200 laporan per sinkronisasi.');
   const user = authenticatedUser_(p);
-  const sh = sheet_('Laporan', ['Waktu', 'Email', 'Jenis', 'Data JSON']);
-  const rows = p.records.map(r => [new Date(), user.email, clean_(r.type, 40), JSON.stringify(r)]);
-  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 4).setValues(rows);
-  return { ok: true, count: rows.length };
+  let count = 0;
+  p.records.forEach(r => { appendPatrolRecord_(user, r.type, r.record || r.data || r); count++; });
+  return { ok: true, count: count };
+}
+
+// Pemetaan jenis laporan ke enam tab yang sudah dimiliki pengguna.
+function targetSheetName_(type) {
+  const t = String(type || '').toLowerCase().replace(/[^a-z]/g, '');
+  const map = {
+    absensi:'absensi', attendance:'absensi', presensi:'absensi',
+    tamu:'tamu', visitor:'tamu', visitors:'tamu', buku tamu:'tamu',
+    barang:'barang', goods:'barang', inventory:'barang', keluarbarang:'barang', masukbarang:'barang',
+    apar:'apar', fireextinguisher:'apar', inspeksiapar:'apar',
+    patroli:'patroli', patrol:'patroli', checkpoint:'patroli',
+    insiden:'insiden', incident:'insiden', incidents:'insiden', kejadian:'insiden'
+  };
+  if (map[t]) return map[t];
+  throw new Error('Jenis data tidak dikenali: ' + clean_(type, 40) + '.');
+}
+
+function appendPatrolRecord_(user, type, record) {
+  const name = targetSheetName_(type);
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sh = ss.getSheetByName(name);
+  if (!sh) throw new Error('Sheet ' + name + ' tidak ditemukan. Tidak ada sheet yang dihapus atau dibuat otomatis.');
+  let lastCol = sh.getLastColumn();
+  if (lastCol < 1) throw new Error('Sheet ' + name + ' belum memiliki judul kolom pada baris pertama.');
+  let headers = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+  // Tambahkan satu kolom cadangan bila belum ada, tanpa mengubah judul/data lama.
+  let jsonIndex = headers.findIndex(h => normalizeHeader_(h) === 'datajson' || normalizeHeader_(h) === 'json');
+  if (jsonIndex < 0) {
+    jsonIndex = headers.length;
+    sh.getRange(1, jsonIndex + 1).setValue('Data JSON');
+    headers.push('Data JSON');
+    lastCol++;
+  }
+  const row = new Array(lastCol).fill('');
+  const values = record && typeof record === 'object' ? record : { nilai: record };
+  const flat = {};
+  Object.keys(values).forEach(k => { flat[normalizeHeader_(k)] = values[k]; });
+  const now = new Date();
+  headers.forEach((header, i) => {
+    const h = normalizeHeader_(header);
+    if (i === jsonIndex) { row[i] = JSON.stringify(values); return; }
+    if (['waktu','tanggalwaktu','timestamp','createdat','tanggal'].includes(h)) {
+      row[i] = firstDefined_(flat, ['waktu','tanggalwaktu','timestamp','createdat','tanggal']) || now;
+    } else if (['email','gmail','akun'].includes(h)) row[i] = user.email;
+    else if (['petugasemail','useremail'].includes(h)) row[i] = user.email;
+    else if (['namaakun','namapengguna','usernama'].includes(h)) row[i] = user.name;
+    else if (Object.prototype.hasOwnProperty.call(flat, h)) row[i] = cellValue_(flat[h]);
+  });
+  sh.appendRow(row);
+  return { sheet: name };
+}
+function normalizeHeader_(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function firstDefined_(obj, keys) {
+  for (let i = 0; i < keys.length; i++) if (Object.prototype.hasOwnProperty.call(obj, keys[i]) && obj[keys[i]] !== '') return obj[keys[i]];
+  return null;
+}
+function cellValue_(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'object') return JSON.stringify(v);
+  return v;
 }
 
 function logout_(p) {
@@ -156,14 +214,24 @@ function requireSuperAdmin_(p) {
 }
 function adminOverview_(p) {
   requireSuperAdmin_(p);
-  const u = users_(), l = sheet_('Laporan', ['Waktu', 'Email', 'Jenis', 'Data JSON']);
+  const u = users_();
   const n = Math.max(0, u.getLastRow() - 1);
   const rows = n ? u.getRange(2, 1, n, 11).getValues() : [];
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const tabs = ['absensi','tamu','barang','apar','patroli','insiden'];
+  const counts = {};
+  let totalReports = 0;
+  tabs.forEach(name => {
+    const sh = ss.getSheetByName(name);
+    counts[name] = sh ? Math.max(0, sh.getLastRow() - 1) : 0;
+    totalReports += counts[name];
+  });
   return {ok:true, stats:{
     totalUsers:rows.length,
     verifiedUsers:rows.filter(r=>r[4]===true).length,
     pendingUsers:rows.filter(r=>r[4]!==true).length,
-    totalReports:Math.max(0,l.getLastRow()-1)
+    totalReports:totalReports,
+    bySheet:counts
   }};
 }
 function adminUsers_(p) {
