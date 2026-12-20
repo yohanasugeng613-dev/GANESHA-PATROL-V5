@@ -37,6 +37,6 @@ finally{const b=field('submit');if(b){b.disabled=false;b.textContent=({login:'MA
 }
 function addLogout(){if(document.getElementById('gp-logout'))return;const b=document.createElement('button');b.id='gp-logout';b.textContent='Keluar';b.style.cssText='position:fixed;right:10px;top:10px;z-index:999999;padding:8px 12px;border:0;border-radius:8px;background:#263b55;color:white;font-weight:700';b.onclick=async()=>{try{await api('logout',{token:token()})}catch(e){}localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(USER_KEY);location.reload()};document.body.appendChild(b)}
 window.sendCloud=function(entry){const t=token();if(!t)return;api('save_record',{token:t,record:entry,type:entry.type||entry.category||'Laporan'}).then(()=>{const s=document.getElementById('status');if(s)s.textContent='● TERSINKRON KE SHEETS'}).catch(()=>{const s=document.getElementById('status');if(s)s.textContent='● GAGAL SINKRON'})};
-window.syncAll=function(){const t=token();if(!t)return;api('sync_records',{token:t,records:window.records||[]}).then(()=>{if(typeof toast==='function')toast('Sinkronisasi berhasil.')}).catch(e=>{if(typeof toast==='function')toast(e.message)})};
+window.syncAll=function(){const t=token();if(!t)return;api('sync_records',{token:t,records:(()=>{try{return JSON.parse(localStorage.getItem('ganesha_patrol_records_v1')||'[]')}catch(e){return []}})()}).then(()=>{if(typeof toast==='function')toast('Sinkronisasi berhasil.')}).catch(e=>{if(typeof toast==='function')toast(e.message)})};
 if(token()){root.remove();addLogout()}else screen('login');
 })();
