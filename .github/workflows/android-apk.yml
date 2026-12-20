@@ -49,19 +49,15 @@ jobs:
           }
           EOF
 
-      - name: Build release APK
+      # Debug variants are automatically signed by Android Gradle Plugin,
+      # so the resulting APK can be installed for device testing.
+      - name: Build installable APK
         working-directory: GANESHA-PATROL-V4-Android
-        run: gradle assembleRelease
+        run: gradle assembleDebug
 
-      - name: Upload APK artifact
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: ganesha-patrol-release-apk
-          path: GANESHA-PATROL-V4-Android/app/build/outputs/apk/release/*.apk
+          name: ganesha-patrol-installable-apk
+          path: GANESHA-PATROL-V4-Android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-      - name: Publish APK on version tag
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: GANESHA-PATROL-V4-Android/app/build/outputs/apk/release/*.apk
