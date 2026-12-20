@@ -34,6 +34,8 @@ function doPost(e) {
     else if (action === 'save_record') result = saveRecord_(body);
     else if (action === 'sync_records') result = syncRecords_(body);
     else if (action === 'logout') result = logout_(body);
+    else if (action === 'admin_overview') result = adminOverview_(body);
+    else if (action === 'admin_users') result = adminUsers_(body);
     else throw new Error('Aksi tidak dikenal.');
     return json_(result);
   } catch (err) {
@@ -142,6 +144,33 @@ function logout_(p) {
   const user = authenticatedUser_(p), sh = users_(), row = findUser_(sh, user.email);
   sh.getRange(row, 10, 1, 2).clearContent();
   return { ok: true, message: 'Logout berhasil.' };
+}
+
+
+const SUPER_ADMIN_EMAIL = 'malikachmad1011@gmail.com';
+
+function requireSuperAdmin_(p) {
+  const user = authenticatedUser_(p);
+  if (user.email.toLowerCase() !== SUPER_ADMIN_EMAIL) throw new Error('Akses khusus Super Admin.');
+  return user;
+}
+function adminOverview_(p) {
+  requireSuperAdmin_(p);
+  const u = users_(), l = sheet_('Laporan', ['Waktu', 'Email', 'Jenis', 'Data JSON']);
+  const n = Math.max(0, u.getLastRow() - 1);
+  const rows = n ? u.getRange(2, 1, n, 11).getValues() : [];
+  return {ok:true, stats:{
+    totalUsers:rows.length,
+    verifiedUsers:rows.filter(r=>r[4]===true).length,
+    pendingUsers:rows.filter(r=>r[4]!==true).length,
+    totalReports:Math.max(0,l.getLastRow()-1)
+  }};
+}
+function adminUsers_(p) {
+  requireSuperAdmin_(p);
+  const sh=users_(), n=Math.max(0,sh.getLastRow()-1);
+  const rows=n?sh.getRange(2,1,n,11).getValues():[];
+  return {ok:true,users:rows.map(r=>({email:String(r[0]),name:String(r[1]),verified:r[4]===true,createdAt:r[8] instanceof Date?r[8].toISOString():String(r[8]||'')}))};
 }
 
 function authenticatedUser_(p) {
